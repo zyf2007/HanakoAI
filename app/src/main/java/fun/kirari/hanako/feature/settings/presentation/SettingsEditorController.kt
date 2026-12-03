@@ -24,6 +24,8 @@ import `fun`.kirari.hanako.core.data.modelSelectionFor
 import `fun`.kirari.hanako.core.data.toKirariModelTag
 import `fun`.kirari.hanako.core.debug.AppDebugLogStore
 import `fun`.kirari.llm.core.ProviderKind
+import `fun`.kirari.llm.core.ReasoningSettings
+import `fun`.kirari.llm.core.ThinkingMode
 import `fun`.kirari.llm.core.RemoteModelOption
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -50,11 +52,37 @@ internal class SettingsEditorController(
         scope.launch {
             repository.update { current ->
                 current.copy(
-                    providers = current.providers.map { if (it.id == provider.id) sanitizedProvider else it }
+                    providers = current.providers.map { existing ->
+                        if (existing.id == provider.id) {
+                            sanitizedProvider.copy(reasoningByModel = existing.reasoningByModel)
+                        } else existing
+                    }
                 )
             }
         }
     }
+
+    fun updateModelReasoning(providerId: String, model: String, reasoning: ReasoningSettings) {
+        if (model.isBlank()) return
+        scope.launch {
+            repository.update { current ->
+                if (providerId == KIRARI_PROVIDER_ID) {
+                    current.copy(kirari = current.kirari.copy(
+                        reasoningByModel = current.kirari.reasoningByModel.withReasoning(model, reasoning)
+                    ))
+                } else {
+                    current.copy(providers = current.providers.map { provider ->
+                        if (provider.id == providerId) {
+                            provider.copy(reasoningByModel = provider.reasoningByModel.withReasoning(model, reasoning))
+                        } else provider
+                    })
+                }
+            }
+        }
+    }
+
+    private fun Map<String, ReasoningSettings>.withReasoning(model: String, reasoning: ReasoningSettings) =
+        if (reasoning.mode == ThinkingMode.DEFAULT) this - model else this + (model to reasoning)
 
     fun addProvider() {
         scope.launch {

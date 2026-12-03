@@ -18,9 +18,12 @@ fun String.visibleWhitespaceForLog(maxLength: Int = 160): String {
     return escaped
 }
 
+private val reasoningContentRegex = Regex("""("reasoning_content"\s*:\s*)"(?:[^"\\]|\\.)*["]""")
+
 fun String.sanitizeForLog(): String {
     val dataUrlRegex = Regex("data:image/[^;]+;base64,[A-Za-z0-9+/=]+")
-    return dataUrlRegex.replace(this) { match ->
+    val redacted = reasoningContentRegex.replace(this) { "${it.groupValues[1]}\"[redacted]\"" }
+    return dataUrlRegex.replace(redacted) { match ->
         val payload = match.value.substringAfter("base64,", "")
         "data:image;base64<[${payload.length} chars]>"
     }

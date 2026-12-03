@@ -147,6 +147,7 @@ internal class SearchOrchestrator(
         sb.append("以下是网络搜索结果（供参考，可能不准确）：")
         hits.forEachIndexed { index, hit ->
             sb.append("\n[").append(index + 1).append("] ").append(hit.title)
+            hit.url?.takeIf { it.isNotBlank() }?.let { url -> sb.append("\n来源：").append(url) }
             sb.append("\n").append(hit.content)
             sb.append("\n")
         }

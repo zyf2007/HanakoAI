@@ -22,16 +22,18 @@ internal data class SearchRequest(
  *
  * @param title   结果标题
  * @param content 结果摘要正文
+ * @param url     来源链接
  */
 internal data class SearchHit(
     val title: String,
-    val content: String
+    val content: String,
+    val url: String? = null
 )
 
 /**
  * 搜索引擎适配器策略接口。
  *
- * 每个具体搜索引擎（Tavily / Brave / Serper / Custom）实现此接口，
+ * 每个具体搜索引擎实现此接口，
  * 由 [SearchClient] 根据 [SearchProviderKind] 工厂分发。
  */
 internal interface SearchEngineAdapter {

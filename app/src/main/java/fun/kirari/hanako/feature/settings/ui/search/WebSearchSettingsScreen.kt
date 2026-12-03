@@ -62,9 +62,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import `fun`.kirari.hanako.core.data.SearchProviderConfig
 import `fun`.kirari.hanako.core.data.SearchProviderKind
 import `fun`.kirari.hanako.core.data.WebSearchSettings
-import `fun`.kirari.hanako.core.data.defaultBaseUrl
 import `fun`.kirari.hanako.core.ui.components.SectionCard
 import `fun`.kirari.hanako.feature.settings.presentation.WebSearchQuotaState
 import `fun`.kirari.hanako.feature.settings.presentation.WebSearchQuotaStatus
@@ -190,11 +190,8 @@ private fun WebSearchProviderConfig(
                         text = { Text(kind.displayName, fontWeight = FontWeight.Medium) },
                         onClick = {
                             onUpdateWebSearchSettings {
-                                it.copy(
-                                    provider = it.provider.copy(
-                                        kind = kind,
-                                        baseUrl = kind.defaultBaseUrl
-                                    )
+                                if (it.provider.kind == kind) it else it.copy(
+                                    provider = SearchProviderConfig(kind = kind)
                                 )
                             }
                             searchProviderExpanded = false
@@ -214,6 +211,7 @@ private fun WebSearchProviderConfig(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text("API URL") },
+            readOnly = webSearchSettings.provider.kind == SearchProviderKind.DEEPSEEK,
             leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
             shape = RoundedCornerShape(12.dp)
         )
@@ -228,6 +226,9 @@ private fun WebSearchProviderConfig(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text("API Key") },
+            supportingText = if (webSearchSettings.provider.kind == SearchProviderKind.DEEPSEEK) {
+                { Text("填写 DeepSeek 开放平台的 API Key，可与模型使用同一个 Key。搜索 API 按次计费。") }
+            } else null,
             leadingIcon = { Icon(Icons.Rounded.Key, contentDescription = null) },
             visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
             shape = RoundedCornerShape(12.dp),

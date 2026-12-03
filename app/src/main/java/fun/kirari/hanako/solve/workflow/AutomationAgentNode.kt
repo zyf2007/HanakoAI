@@ -139,7 +139,7 @@ private class AutomationAgentRuntime(
                 onThoughtDelta = onThoughtDelta
             )
             logPass("tool_loop_${index + 1}", pass.text, pass.toolCalls)
-            val toolCall = pass.toolCalls.firstOrNull { it.name != ToolRegistry.WEB_SEARCH_TOOL.name }
+            val toolCall = pass.toolCalls.firstOrNull { it.name == ToolRegistry.WEB_SEARCH_TOOL.name }
                 ?: pass.toolCalls.firstOrNull()
             if (toolCall == null) {
                 automationTrace(traceTag, "tool_loop_${index + 1} no tool call; returning raw text only")
@@ -178,7 +178,8 @@ private class AutomationAgentRuntime(
                     text = pass.text,
                     toolCallId = toolCallId,
                     toolName = toolCall.name,
-                    arguments = toolCall.arguments
+                    arguments = toolCall.arguments,
+                    reasoningContent = toolCall.reasoningContent
                 )
                 messages += toolResultMessage(toolCallId, toolResult.text)
                 return@repeat
@@ -340,7 +341,7 @@ private fun automationSystemPrompt(userPrompt: String): String {
         - 选择题即使需要推理，也只用 show_bubble_letters 返回选项字母；不要把选择题的解题过程、判断依据、题干摘要写入 set_clipboard。
         show_bubble_letters 的 text 参数可以是 1-8 个英文字母（大小写均可），或者"对""错""√""×"。不能包含空格、标点或其他解释。
         set_clipboard 的 text 参数必须是用户可以直接粘贴使用的最终答案，不能包含"识别为""关键信息""说明""所以""即可判断""对应选项"等分析性文字。
-        不允许调用多个工具，不允许省略工具调用。
+        如果提供了 web_search 且需要核验事实，先单独搜索，收到结果后再给出最终动作。
 
         ${trimmed.ifBlank { "请根据截图内容判断题目类型，并选择最合适的自动动作。" }}
     """.trimIndent()

@@ -13,6 +13,41 @@ import org.junit.Test
 class SearchClientImplTest {
 
     @Test
+    fun search_usesDeepSeekBearerAuthAndReturnsSourceLinks() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(
+                """
+                {"results":[
+                  {"title":"公告","summary":"完整摘要","snippet":"短摘要","url":"https://example.com/notice"},
+                  {"title":"更新","summary":"","snippet":"简述","url":"https://example.com/update"}
+                ]}
+                """.trimIndent()
+            ))
+            server.enqueue(MockResponse().setResponseCode(401))
+            val client = SearchClientImpl(NetworkClientProvider())
+            val provider = SearchProviderConfig(
+                kind = SearchProviderKind.DEEPSEEK,
+                baseUrl = server.url("/v1/tools/search").toString(),
+                apiKey = "deepseek-key"
+            )
+
+            val result = client.search(provider, "发布公告", maxResults = 2, trustAllHttps = false)
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            assertEquals("/v1/tools/search", request.path)
+            assertEquals("Bearer deepseek-key", request.getHeader("Authorization"))
+            assertEquals("""{"query":"发布公告","count":2}""", request.body.readUtf8())
+            assertEquals(listOf(
+                SearchHit("公告", "完整摘要", "https://example.com/notice"),
+                SearchHit("更新", "简述", "https://example.com/update")
+            ), result.hits)
+            val failure = client.search(provider, "发布公告", maxResults = 2, trustAllHttps = false)
+            assertEquals(401, failure.errorCode)
+            assertTrue(failure.hits.isEmpty())
+        }
+    }
+
+    @Test
     fun search_usesTavilyAdapterShape() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(

@@ -5,6 +5,7 @@ import `fun`.kirari.hanako.core.model.ProcessingResult
 import `fun`.kirari.hanako.core.model.ProcessingRoute
 import `fun`.kirari.hanako.core.model.withStableAnswerVersionIds
 import `fun`.kirari.llm.core.ProviderKind
+import `fun`.kirari.llm.core.ReasoningSettings
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
@@ -19,7 +20,8 @@ data class ModelProviderConfig(
     val visionModel: String = "gpt-4o",
     val ocrModel: String = "gpt-4.1-mini",
     val favoriteModels: List<String> = emptyList(),
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val reasoningByModel: Map<String, ReasoningSettings> = emptyMap()
 )
 
 @Serializable
@@ -50,7 +52,8 @@ const val KIRARI_PROVIDER_ID = "__kirari_network__"
 data class KirariSettings(
     val serverUrl: String = BuildConfig.KIRARI_SERVER_URL,
     val auth: KirariAuthState = KirariAuthState(),
-    val profile: KirariUserProfile = KirariUserProfile()
+    val profile: KirariUserProfile = KirariUserProfile(),
+    val reasoningByModel: Map<String, ReasoningSettings> = emptyMap()
 )
 
 @Serializable
@@ -168,6 +171,7 @@ enum class SearchProviderKind(val displayName: String) {
     TAVILY("Tavily"),
     BRAVE("Brave Search"),
     SERPER("Serper.dev"),
+    DEEPSEEK("DeepSeek 官方搜索"),
     CUSTOM("自定义 (Tavily 兼容)")
 }
 
@@ -176,6 +180,7 @@ val SearchProviderKind.defaultBaseUrl: String
         SearchProviderKind.TAVILY -> "https://api.tavily.com/search"
         SearchProviderKind.BRAVE -> "https://api.search.brave.com/res/v1/web/search"
         SearchProviderKind.SERPER -> "https://google.serper.dev/search"
+        SearchProviderKind.DEEPSEEK -> "https://api.deepseek.com/v1/tools/search"
         SearchProviderKind.CUSTOM -> ""
     }
 
@@ -227,7 +232,8 @@ fun kirariProvider(settings: KirariSettings = KirariSettings()): ModelProviderCo
     apiKey = settings.auth.accessToken,
     chatModel = "",
     visionModel = "",
-    ocrModel = ""
+    ocrModel = "",
+    reasoningByModel = settings.reasoningByModel
 )
 
 fun defaultAssistants(): List<AssistantPreset> = listOf(defaultAssistant())

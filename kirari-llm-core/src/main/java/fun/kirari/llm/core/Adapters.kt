@@ -31,10 +31,13 @@ internal class OpenAiChatAdapter(
 
     override suspend fun stream(request: StreamRequest): Flow<LlmEvent> = callbackFlow {
         val messages = request.effectiveMessages()
+        val isDeepSeek = request.provider.baseUrl.isDeepSeekEndpoint()
+        val carryReasoning = isDeepSeek && !request.tools.isNullOrEmpty()
         val payload = buildJsonObject {
             put("model", request.model)
             put("stream", true)
-            put("messages", openAiMessages(messages))
+            put("messages", openAiMessages(messages, carryReasoning))
+            putReasoningSettings(request)
             request.tools?.let { put("tools", ToolRegistry.formatForProvider(it, request.provider.kind)) }
         }
         if (logger.isVerboseEnabled) {
@@ -42,6 +45,8 @@ internal class OpenAiChatAdapter(
         }
 
         val toolCalls = mutableMapOf<Int, PendingToolCall>()
+        val reasoning = StringBuilder()
+        var hasReasoning = false
         var textDeltaCount = 0
 
         sseClient.stream(
@@ -57,6 +62,11 @@ internal class OpenAiChatAdapter(
                         ?: return@stream null
                     val delta = choice["delta"]?.jsonObject ?: return@stream null
 
+                    val reasoningDelta = if (isDeepSeek) delta["reasoning_content"]?.jsonPrimitive?.contentOrNull else null
+                    if (carryReasoning && reasoningDelta != null) {
+                        hasReasoning = true
+                        reasoning.append(reasoningDelta)
+                    }
                     val textDelta = extractOpenAiContent(delta["content"])
                     if (textDelta.isNotEmpty()) {
                         textDeltaCount += 1
@@ -80,18 +90,19 @@ internal class OpenAiChatAdapter(
 
                     SseStreamClient.StreamEventResult(
                         delta = textDelta.ifEmpty { null },
-                        activity = delta["tool_calls"] is JsonArray
+                        activity = !reasoningDelta.isNullOrEmpty() || delta["tool_calls"] is JsonArray
                     )
                 }
             },
             onDelta = {}
         )
 
+        val reasoningContent = if (hasReasoning) reasoning.toString() else null
         for (tc in toolCalls.values) {
             val name = tc.name ?: continue
             val args = runCatching { json.parseToJsonElement(tc.arguments.toString()).jsonObject }.getOrNull()
                 ?: continue
-            trySend(LlmEvent.ToolCall(tc.id, name, args))
+            trySend(LlmEvent.ToolCall(tc.id, name, args, reasoningContent))
         }
         trySend(LlmEvent.Done)
         close()
@@ -121,6 +132,7 @@ internal class OpenAiResponsesAdapter(
                 put("tools", ToolRegistry.formatForProvider(it, request.provider.kind))
             }
             put("input", responsesInput(messages))
+            putReasoningSettings(request)
         }
         if (logger.isVerboseEnabled) {
             logger.v(tag, "responses request payload=${payload.toString().sanitizeForLog()}")
@@ -219,6 +231,7 @@ internal class AnthropicAdapter(
                 put("tools", ToolRegistry.formatForProvider(it, request.provider.kind))
             }
             put("messages", anthropicMessages(messages))
+            putReasoningSettings(request)
         }
         if (logger.isVerboseEnabled) {
             logger.v(tag, "anthropic request payload=${payload.toString().sanitizeForLog()}")
@@ -310,6 +323,7 @@ internal class GoogleAdapter(
         val payload = buildJsonObject {
             googleSystem(messages)?.let { put("systemInstruction", it) }
             put("contents", googleContents(messages))
+            putReasoningSettings(request)
             request.tools?.let { tools ->
                 put("tools", buildJsonArray {
                     add(ToolRegistry.formatForProvider(tools, request.provider.kind))
@@ -371,10 +385,13 @@ internal class GoogleAdapter(
     }
 }
 
-private fun openAiMessages(messages: List<ChatMessage>): JsonArray = buildJsonArray {
+private fun openAiMessages(messages: List<ChatMessage>, carryReasoning: Boolean): JsonArray = buildJsonArray {
     messages.forEach { message ->
         add(buildJsonObject {
             put("role", message.role)
+            if (carryReasoning && message.role == "assistant") {
+                message.reasoningContent?.let { put("reasoning_content", it) }
+            }
             message.toolCallId?.let { put("tool_call_id", it) }
             if (message.toolCalls.isNotEmpty()) {
                 putJsonArray("tool_calls") {

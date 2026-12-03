@@ -565,7 +565,8 @@ fun HanakoApp(viewModel: AppViewModel) {
                                 modelSelectionDialogState = modelSelectionDialogState.copy(
                                     providerPickerTarget = it
                                 )
-                            }
+                            },
+                            onUpdateReasoning = viewModel::updateModelReasoning
                         )
                     }
                     composable(ROUTE_SETTINGS_WEB_SEARCH) {

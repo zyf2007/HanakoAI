@@ -38,6 +38,7 @@ import `fun`.kirari.hanako.platform.capture.ocr.LocalOcrManager
 import `fun`.kirari.hanako.feature.history.presentation.HistoryWorkflowController
 import `fun`.kirari.hanako.feature.history.application.QuestionCardExporter
 import `fun`.kirari.hanako.feature.history.presentation.HistoryDetailUiState
+import `fun`.kirari.llm.core.ReasoningSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -147,6 +148,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setScreenCaptureMethod(method: ScreenCaptureMethod) {
         settingsEditorController.setScreenCaptureMethod(method)
     }
+
+    fun updateModelReasoning(providerId: String, model: String, reasoning: ReasoningSettings) =
+        settingsEditorController.updateModelReasoning(providerId, model, reasoning)
 
     fun updateModelSelection(purpose: ModelPurpose, selection: ModelSelection) =
         settingsEditorController.updateModelSelection(purpose, selection)
