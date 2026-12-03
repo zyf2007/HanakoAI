@@ -52,12 +52,18 @@ data class ChatMessage(
     val role: String,
     val content: JsonElement? = null,
     val toolCallId: String? = null,
-    val toolCalls: List<ChatToolCall> = emptyList()
+    val toolCalls: List<ChatToolCall> = emptyList(),
+    val reasoningContent: String? = null
 )
 
 sealed class LlmEvent {
     data class TextDelta(val text: String) : LlmEvent()
-    data class ToolCall(val id: String?, val name: String, val arguments: JsonObject) : LlmEvent()
+    data class ToolCall(
+        val id: String?,
+        val name: String,
+        val arguments: JsonObject,
+        val reasoningContent: String? = null
+    ) : LlmEvent()
     data object Done : LlmEvent()
 }
 
@@ -70,7 +76,8 @@ data class StreamRequest(
     val messages: List<ChatMessage>? = null,
     val tools: List<ToolDef>? = null,
     val firstDeltaTimeoutMillis: Long,
-    val trustAllHttpsCertificates: Boolean
+    val trustAllHttpsCertificates: Boolean,
+    val reasoning: ReasoningSettings = ReasoningSettings()
 ) {
     val hasImages: Boolean get() = imagesBase64.isNotEmpty()
 

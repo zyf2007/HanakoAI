@@ -169,13 +169,14 @@ internal class HanakoWorkflowFactory(
             onProgressEvent = onProgressEvent,
             toolsProvider = { input ->
                 val tools = mutableListOf<`fun`.kirari.hanako.solve.workflow.tools.AgentTool>()
-                if (input.models.webSearchSettings.enabled && searchOrchestrator != null) {
+                val searchSettings = input.models.webSearchSettings
+                if (searchSettings.enabled && searchSettings.automationAlsoSearch && searchOrchestrator != null) {
                     tools += WebSearchAgentTool(
                         orchestrator = searchOrchestrator,
                         settingsProvider = {
                             SearchContext(
                                 query = "",
-                                settings = input.models.webSearchSettings,
+                                settings = searchSettings,
                                 trustAllHttps = input.models.trustAllHttpsCertificates,
                                 isAutomation = true
                             )

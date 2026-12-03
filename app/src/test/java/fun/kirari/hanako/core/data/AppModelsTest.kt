@@ -2,6 +2,9 @@ package `fun`.kirari.hanako.core.data
 
 import `fun`.kirari.hanako.core.model.ProcessingResult
 import `fun`.kirari.hanako.core.model.ProcessingRoute
+import `fun`.kirari.llm.core.ReasoningEffort
+import `fun`.kirari.llm.core.ReasoningSettings
+import `fun`.kirari.llm.core.ThinkingMode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -11,6 +14,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppModelsTest {
+    @Test
+    fun modelReasoningRoundTripsWithoutChangingOldProvidersOrOtherModels() {
+        val original = Json.decodeFromString<AppSettings>(
+            """{"providers":[{"id":"deepseek","name":"DeepSeek","baseUrl":"https://api.deepseek.com"},{"id":"other"}]}"""
+        )
+        val provider = original.providers.first()
+        assertTrue(provider.reasoningByModel.isEmpty())
+        val reasoning = ReasoningSettings(ThinkingMode.ENABLED, ReasoningEffort.LOW)
+        val settings = original.copy(providers = listOf(
+            provider.copy(reasoningByModel = mapOf("deepseek-flash" to reasoning)),
+            original.providers.last()
+        ))
+        val saved = Json.encodeToString(AppSettings.serializer(), settings)
+        val restored = Json.decodeFromString<AppSettings>(saved).normalize()
+        assertEquals(mapOf("deepseek-flash" to reasoning), restored.providers.first().reasoningByModel)
+        assertTrue(restored.providers.last().reasoningByModel.isEmpty())
+    }
+
     @Test
     fun settings_removingScreenshotTogglePreservesLegacySettings() {
         val json = Json {

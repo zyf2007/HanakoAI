@@ -167,7 +167,8 @@ private class AnswerAgentRuntime(
                 text = pass.text,
                 toolCallId = toolCallId,
                 toolName = toolCall.name,
-                arguments = toolCall.arguments
+                arguments = toolCall.arguments,
+                reasoningContent = toolCall.reasoningContent
             )
             messages += toolResultMessage(toolCallId, toolResult.text)
         }

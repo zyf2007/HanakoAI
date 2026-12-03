@@ -28,6 +28,7 @@ internal class SearchClientImpl(
             SearchProviderKind.TAVILY -> TavilySearchAdapter(clientProvider, json)
             SearchProviderKind.BRAVE -> BraveSearchAdapter(clientProvider, json)
             SearchProviderKind.SERPER -> SerperSearchAdapter(clientProvider, json)
+            SearchProviderKind.DEEPSEEK -> DeepSeekSearchAdapter(clientProvider, json)
             SearchProviderKind.CUSTOM -> CustomSearchAdapter(clientProvider, json)
         }
         return adapter.search(

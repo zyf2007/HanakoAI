@@ -6,6 +6,7 @@ import `fun`.kirari.hanako.core.debug.AppDebugLogStore
 import `fun`.kirari.llm.core.ChatMessage
 import `fun`.kirari.llm.core.LlmClient
 import `fun`.kirari.llm.core.LlmEvent
+import `fun`.kirari.llm.core.ReasoningSettings
 import `fun`.kirari.llm.core.StreamRequest
 import `fun`.kirari.llm.core.ToolDef
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +42,7 @@ internal class UnifiedLLMClient(
                 systemPrompt = systemPrompt,
                 userPrompt = userPrompt,
                 imagesBase64 = imagesBase64,
+                reasoning = provider.reasoningByModel[model] ?: ReasoningSettings(),
                 tools = tools,
                 firstDeltaTimeoutMillis = firstDeltaTimeoutMillis,
                 trustAllHttpsCertificates = trustAllHttpsCertificates
@@ -63,6 +65,7 @@ internal class UnifiedLLMClient(
                 provider = resolvedProvider,
                 model = model,
                 messages = messages,
+                reasoning = provider.reasoningByModel[model] ?: ReasoningSettings(),
                 tools = tools,
                 firstDeltaTimeoutMillis = firstDeltaTimeoutMillis,
                 trustAllHttpsCertificates = trustAllHttpsCertificates

@@ -76,7 +76,7 @@ internal class TavilySearchAdapter(
                 val obj = element.jsonObject
                 val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 val content = obj["content"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                SearchHit(title = title, content = content)
+                SearchHit(title = title, content = content, url = obj["url"]?.jsonPrimitive?.contentOrNull)
             } ?: emptyList()
         } catch (e: Exception) {
             AppDebugLogStore.e(tag, "parse error: ${e.message}")
@@ -139,7 +139,7 @@ internal class BraveSearchAdapter(
                 val obj = element.jsonObject
                 val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 val description = obj["description"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                SearchHit(title = title, content = description)
+                SearchHit(title = title, content = description, url = obj["url"]?.jsonPrimitive?.contentOrNull)
             } ?: emptyList()
         } catch (e: Exception) {
             AppDebugLogStore.e(tag, "parse error: ${e.message}")
@@ -199,7 +199,7 @@ internal class SerperSearchAdapter(
                 val obj = element.jsonObject
                 val title = obj["title"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 val snippet = obj["snippet"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                SearchHit(title = title, content = snippet)
+                SearchHit(title = title, content = snippet, url = obj["link"]?.jsonPrimitive?.contentOrNull)
             } ?: emptyList()
         } catch (e: Exception) {
             AppDebugLogStore.e(tag, "parse error: ${e.message}")
@@ -225,4 +225,47 @@ internal class CustomSearchAdapter(
 
     override suspend fun search(request: SearchRequest): SearchResponse =
         delegate.search(request)
+}
+
+internal class DeepSeekSearchAdapter(
+    private val clientProvider: NetworkClientProvider,
+    private val json: Json
+) : SearchEngineAdapter {
+    override suspend fun search(request: SearchRequest): SearchResponse = withContext(Dispatchers.IO) {
+        require(request.query.codePointCount(0, request.query.length) in 1..128) {
+            "DeepSeek 搜索关键词必须为 1 到 128 个字符"
+        }
+        val payload = buildJsonObject {
+            put("query", request.query)
+            put("count", request.maxResults.coerceIn(1, 50))
+        }
+        val httpRequest = Request.Builder()
+            .url(request.baseUrl)
+            .header("Authorization", "Bearer ${request.apiKey}")
+            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+
+        clientProvider.clientWithTimeout(request.trustAllHttps, 10_000L)
+            .newCall(httpRequest).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext SearchResponse(
+                        hits = emptyList(),
+                        errorCode = response.code,
+                        errorMessage = errorCodeToMessage(response.code)
+                    )
+                }
+                val body = checkNotNull(response.body) { "DeepSeek 搜索响应缺少正文" }.string()
+                val root = json.parseToJsonElement(body).jsonObject
+                val hits = root.getValue("results").jsonArray.map { result ->
+                    val item = result.jsonObject
+                    val summary = item["summary"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    SearchHit(
+                        title = item.getValue("title").jsonPrimitive.content,
+                        content = summary.ifBlank { item["snippet"]?.jsonPrimitive?.contentOrNull.orEmpty() },
+                        url = item.getValue("url").jsonPrimitive.content
+                    )
+                }
+                SearchResponse(hits = hits)
+            }
+    }
 }
